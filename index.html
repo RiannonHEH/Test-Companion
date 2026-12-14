@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#121316">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Endfield Companion</title>
+  <style>
+    :root { --bg: #121316; --card: #1c1e24; --accent: #f5b800; --text: #eceef2; --muted: #8b92a5; --border: #2c303a; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 75px; -webkit-tap-highlight-color: transparent; }
+    header { background: #181a20; padding: 14px 16px; border-bottom: 2px solid var(--accent); display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10; }
+    header h1 { font-size: 16px; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); }
+    .sync-btn { background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; }
+    .container { padding: 12px; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 10px; border-left: 3px solid var(--accent); }
+    .card-title { font-size: 14px; font-weight: 700; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
+    .card-sub { font-size: 12px; color: var(--muted); line-height: 1.4; }
+    .badge { background: rgba(245,184,0,0.15); color: var(--accent); padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+    .check-row { display: flex; align-items: flex-start; gap: 10px; }
+    input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); margin-top: 2px; flex-shrink: 0; }
+    .copy-btn { background: var(--accent); color: #000; border: none; padding: 6px 10px; border-radius: 5px; font-weight: 700; font-size: 11px; margin-top: 8px; cursor: pointer; }
+    .progress-bar { width: 100%; height: 8px; background: #2c303a; border-radius: 4px; overflow: hidden; margin: 8px 0; }
+    .progress-fill { height: 100%; background: var(--accent); transition: width 0.3s; }
+    nav { position: fixed; bottom: 0; width: 100%; background: #181a20; border-top: 1px solid var(--border); display: flex; justify-content: space-around; padding: 8px 0; z-index: 20; }
+    nav button { background: none; border: none; color: var(--muted); font-size: 11px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; width: 25%; }
+    nav button.active { color: var(--accent); font-weight: 700; }
+    #loader { text-align: center; padding: 40px 20px; color: var(--accent); font-size: 14px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ENDFIELD // OS</h1>
+    <button class="sync-btn" onclick="loadData()">↻ Обновить</button>
+  </header>
+  <div id="loader">Синхронизация с базой Улина...</div>
+  <div class="container" id="app" style="display:none;">
+    <div id="tab-dash" class="tab-content active"></div>
+    <div id="tab-teams" class="tab-content"></div>
+    <div id="tab-chests" class="tab-content"></div>
+    <div id="tab-factory" class="tab-content"></div>
+  </div>
+  <nav>
+    <button class="active" onclick="switchTab('dash', this)"><span>📊</span>Профиль</button>
+    <button onclick="switchTab('teams', this)"><span>⚔️</span>Отряды</button>
+    <button onclick="switchTab('chests', this)"><span>📦</span>Шаблоны</button>
+    <button onclick="switchTab('factory', this)"><span>⚙️</span>Завод</button>
+  </nav>
+    <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbzOGWygAS1meVgDs4cob6rFz_M7pIgt-bqJswniPdopS0i-jKCXJAL0_AqYp1mXh7AwAQ/exec';
+    let userPin = localStorage.getItem('endfield_pin') || '';
+
+    function switchTab(id, btn) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('nav button').forEach(el => el.classList.remove('active'));
+      document.getElementById('tab-' + id).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    async function loadData(forceAskPin = false) {
+      if (!userPin || forceAskPin) {
+        const entered = prompt('Введите PIN-код доступа к базе Улина:');
+        if (!entered) return;
+        userPin = entered.trim();
+        localStorage.setItem('endfield_pin', userPin);
+      }
+
+      document.getElementById('loader').style.display = 'block';
+      document.getElementById('loader').innerText = 'Проверка доступа и синхронизация...';
+      document.getElementById('app').style.display = 'none';
+
+      try {
+        const res = await fetch(API_URL + '?pin=' + encodeURIComponent(userPin));
+        const data = await res.json();
+        if (data.error) {
+          localStorage.removeItem('endfield_pin');
+          userPin = '';
+          document.getElementById('loader').innerHTML = '❌ Неверный PIN-код! <br><br><button class="copy-btn" onclick="loadData(true)">Ввести заново</button>';
+          return;
+        }
+        renderAll(data);
+        document.getElementById('loader').style.display = 'none';
+        document.getElementById('app').style.display = 'block';
+      } catch (e) {
+        document.getElementById('loader').innerText = 'Ошибка связи: проверь ссылку API_URL и доступ "Все"';
+      }
+    }
+
+    function sendCheck(sheetName, row, col, value) {
+      fetch(API_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: userPin, sheetName, row, col, value })
+      });
+    }
+
+    function copyText(text, btn) {
+      navigator.clipboard.writeText(text);
+      const old = btn.innerText;
+      btn.innerText = 'СКОПИРОВАНО!';
+      setTimeout(() => btn.innerText = old, 1200);
+    }
+
+    function renderAll(d) {
+      const targetOro = Number(d.profile[5][1]) || 60000;
+      const curOro = Number(d.profile[6][1]) || 0;
+      const pct = Math.min(100, Math.round((curOro / targetOro) * 100));
+      let dashHtml = `
+        <div class="card">
+          <div class="card-title"><span>Ороберил (120 круток)</span><span class="badge">${curOro} / ${targetOro}</span></div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+          <div class="card-sub">Сюжет: ${d.profile[2][1]} | Улин: ${d.profile[3][1]} ур.</div>
+        </div>
+        <h3 style="font-size:13px; color:var(--accent); margin: 12px 0 8px;">ДОРОЖНАЯ КАРТА</h3>`;
+      d.roadmap.forEach((r, idx) => {
+        dashHtml += `
+          <div class="card check-row">
+            <input type="checkbox" ${r[0] ? 'checked' : ''} onchange="sendCheck('1. Профиль и Роадмап', ${idx + 12}, 1, this.checked)">
+            <div>
+              <div class="card-title">${r[1]}: ${r[2]}</div>
+              <div class="card-sub">${r[3]}</div>
+            </div>
+          </div>`;
+      });
+      document.getElementById('tab-dash').innerHTML = dashHtml;
+
+      let teamsHtml = '';
+      d.teams.forEach((t, idx) => {
+        teamsHtml += `
+          <div class="card">
+            <div class="card-title"><span>${t[2]} (${t[3]})</span><span class="badge">${t[7]}</span></div>
+            <div class="card-sub" style="color:#fff; margin-bottom:4px;">${t[0]} • ${t[4]}</div>
+            <div class="card-sub">Сет: ${t[5]}</div>
+            <div class="card-sub" style="color:var(--accent); margin-top:4px;">${t[8]}</div>
+            <div class="check-row" style="margin-top:8px;">
+              <input type="checkbox" ${t[6] ? 'checked' : ''} onchange="sendCheck('3. Отряды и Крафт Т4', ${idx + 2}, 7, this.checked)">
+              <span class="card-sub" style="padding-top:3px;">Сет Т4 собран</span>
+            </div>
+          </div>`;
+      });
+      document.getElementById('tab-teams').innerHTML = teamsHtml;
+
+      let chestsHtml = '';
+      d.chests.forEach((c, idx) => {
+        chestsHtml += `
+          <div class="card check-row">
+            <input type="checkbox" ${c[0] ? 'checked' : ''} onchange="sendCheck('2. Шаблоны Т4 и Сундуки', ${idx + 2}, 1, this.checked)">
+            <div>
+              <div class="card-title">${c[1]}</div>
+              <div class="card-sub">${c[2]} • ${c[3]}</div>
+              <div class="card-sub" style="color:var(--accent);">Для кого: ${c[4]}</div>
+            </div>
+          </div>`;
+      });
+      document.getElementById('tab-chests').innerHTML = chestsHtml;
+
+      let facHtml = '';
+      d.factory.forEach((f, idx) => {
+        facHtml += `
+          <div class="card check-row">
+            <input type="checkbox" ${f[0] ? 'checked' : ''} onchange="sendCheck('4. Завод АПК (Чертежи)', ${idx + 2}, 1, this.checked)">
+            <div style="width:100%;">
+              <div class="card-title"><span>${f[2]}</span><span class="badge">${f[1]}</span></div>
+              <div class="card-sub">${f[4]}</div>
+              <button class="copy-btn" onclick="copyText('${f[3]}', this)">📋 КОД: ${f[3]}</button>
+            </div>
+          </div>`;
+      });
+      document.getElementById('tab-factory').innerHTML = facHtml;
+    }
+
+    loadData();
+  </script>
+</body>
+</html>
