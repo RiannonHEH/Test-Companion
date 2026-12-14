@@ -111,13 +111,17 @@
     }
 
     function renderAll(d) {
-      const targetOro = Number(d.profile[5][1]) || 60000;
+            const targetOro = Number(d.profile[5][1]) || 60000;
       const curOro = Number(d.profile[6][1]) || 0;
       const pct = Math.min(100, Math.round((curOro / targetOro) * 100));
       let dashHtml = `
         <div class="card">
           <div class="card-title"><span>Ороберил (120 круток)</span><span class="badge">${curOro} / ${targetOro}</span></div>
           <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+          <div style="display:flex; gap:8px; margin: 10px 0;">
+            <input type="number" id="oroInput" value="${curOro}" style="width:100%; background:#121316; border:1px solid var(--border); color:#fff; padding:8px; border-radius:6px; font-size:14px;">
+            <button onclick="updateOro()" style="background:var(--accent); color:#000; border:none; padding:0 14px; border-radius:6px; font-weight:700; cursor:pointer; flex-shrink:0;">Сохранить</button>
+          </div>
           <div class="card-sub">Сюжет: ${d.profile[2][1]} | Улин: ${d.profile[3][1]} ур.</div>
         </div>
         <h3 style="font-size:13px; color:var(--accent); margin: 12px 0 8px;">ДОРОЖНАЯ КАРТА</h3>`;
@@ -132,6 +136,12 @@
           </div>`;
       });
       document.getElementById('tab-dash').innerHTML = dashHtml;
+          function updateOro() {
+      const val = Number(document.getElementById('oroInput').value) || 0;
+      sendCheck('1. Профиль и Роадмап', 8, 2, val);
+      setTimeout(loadData, 600);
+    }
+
 
       let teamsHtml = '';
       d.teams.forEach((t, idx) => {
